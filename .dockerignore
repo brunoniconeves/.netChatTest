@@ -1,0 +1,31 @@
+# Git / IDE
+.git
+.github
+.vscode
+.idea
+.DS_Store
+
+# .NET build output
+**/bin/
+**/obj/
+**/TestResults/
+**/*.user
+**/*.suo
+**/*.csproj.user
+**/*.binlog
+
+# Rare literal backslash folders (e.g. bin\Debug) on Linux
+**/*\\*/
+
+# Node/Next build output
+**/node_modules/
+**/.next/
+**/out/
+**/.turbo/
+**/dist/
+
+# Local env
+.env
+.env.*
+
+

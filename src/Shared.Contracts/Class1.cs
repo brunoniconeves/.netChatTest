@@ -1,6 +1,3 @@
 ﻿namespace Shared.Contracts;
 
-public class Class1
-{
-
-}
+// Intentionally left empty (template placeholder removed).

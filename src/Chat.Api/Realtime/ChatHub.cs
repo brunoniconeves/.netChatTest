@@ -5,6 +5,7 @@ using Chat.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Shared.Contracts.Stock;
 
 namespace Chat.Api.Realtime;
 
@@ -107,23 +108,21 @@ public sealed class ChatHub : Hub<IChatHubClient>
             // Queue to Outbox (not persisted as ChatMessage).
             // MQ dispatcher will publish later; if MQ is down, command remains queued.
             var requestedByUserName = Context.User?.Identity?.Name ?? "unknown";
-            var payload = new
-            {
-                RoomId = roomId,
-                StockCode = stockCode,
-                RequestedByUserId = userIdForStock,
-                RequestedByUserName = requestedByUserName,
-                RequestedAtUtc = now,
-                CorrelationId = decision.CorrelationId
-            };
+            var payload = new StockCommandRequestedV1(
+                RoomId: roomId,
+                StockCode: stockCode,
+                RequestedByUserId: userIdForStock,
+                RequestedByUserName: requestedByUserName,
+                RequestedAtUtc: now,
+                CorrelationId: decision.CorrelationId);
 
             _db.OutboxMessages.Add(new Domain.Entities.OutboxMessage
             {
                 Id = Guid.NewGuid(),
                 CorrelationId = decision.CorrelationId,
                 OccurredAtUtc = now,
-                Type = "StockCommandRequestedV1",
-                PayloadJson = System.Text.Json.JsonSerializer.Serialize(payload),
+                Type = typeof(StockCommandRequestedV1).FullName!,
+                PayloadJson = System.Text.Json.JsonSerializer.Serialize(payload, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
                 NextAttemptAtUtc = now
             });
             await _db.SaveChangesAsync();

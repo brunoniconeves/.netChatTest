@@ -11,7 +11,7 @@ RUN dotnet restore src/Bot.Worker/Bot.Worker.csproj
 COPY src/Shared.Contracts/ src/Shared.Contracts/
 COPY src/Bot.Worker/ src/Bot.Worker/
 
-RUN dotnet publish src/Bot.Worker/Bot.Worker.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish src/Bot.Worker/Bot.Worker.csproj -c Release -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
 WORKDIR /app
