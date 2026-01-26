@@ -25,7 +25,8 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
-          cache: true
+          # NuGet caching in setup-dotnet requires packages.lock.json; we don't commit lock files yet.
+          cache: false
 
       - name: Restore
         run: dotnet restore
