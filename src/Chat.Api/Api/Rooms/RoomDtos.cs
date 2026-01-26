@@ -6,6 +6,8 @@ public sealed record RoomListItemDto(
     int ConnectedUsers,
     long PersistedMessageCount);
 
+public sealed record CreateRoomRequest(string Name);
+
 public sealed record ChatMessageDto(
     Guid Id,
     Guid RoomId,

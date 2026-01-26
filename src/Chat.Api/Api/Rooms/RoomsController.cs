@@ -1,5 +1,7 @@
 using Chat.Api.Infrastructure.Persistence;
 using Chat.Api.Realtime;
+using Chat.Api.Application.Rooms;
+using Chat.Api.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +46,74 @@ public sealed class RoomsController : ControllerBase
                     ConnectedUsers: presence.GetValueOrDefault(r.Id, 0),
                     PersistedMessageCount: roomCounts.GetValueOrDefault(r.Id, 0)))
                 .ToList());
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<RoomListItemDto>> Create([FromBody] CreateRoomRequest request, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            return BadRequest(new ProblemDetails { Title = "Room name is required." });
+        }
+
+        var name = (request.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return BadRequest(new ProblemDetails { Title = "Room name is required." });
+        }
+
+        if (name.Length > 128)
+        {
+            return BadRequest(new ProblemDetails { Title = "Room name is too long (max 128 characters)." });
+        }
+
+        if (!RoomSlugifier.TrySlugify(name, out var baseSlug))
+        {
+            return BadRequest(new ProblemDetails { Title = "Invalid room name." });
+        }
+
+        // Ensure unique slug (best-effort; unique index is final guard).
+        var slug = baseSlug;
+        for (var i = 2; i <= 50; i++)
+        {
+            var exists = await _db.ChatRooms.AsNoTracking().AnyAsync(r => r.Slug == slug, ct);
+            if (!exists)
+            {
+                break;
+            }
+
+            // suffix within 64 chars
+            var suffix = $"-{i}";
+            var maxBaseLen = Math.Max(1, RoomSlugifier.MaxSlugLength - suffix.Length);
+            var trimmedBase = baseSlug.Length > maxBaseLen ? baseSlug[..maxBaseLen].Trim('-') : baseSlug;
+            slug = $"{trimmedBase}{suffix}";
+        }
+
+        if (await _db.ChatRooms.AsNoTracking().AnyAsync(r => r.Slug == slug, ct))
+        {
+            return Conflict(new ProblemDetails { Title = "Could not generate a unique room slug." });
+        }
+
+        var room = new ChatRoom
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Slug = slug
+        };
+
+        _db.ChatRooms.Add(room);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Most likely unique slug violation in a race.
+            return Conflict(new ProblemDetails { Title = "Room already exists." });
+        }
+
+        var dto = new RoomListItemDto(room.Id, room.Name, ConnectedUsers: 0, PersistedMessageCount: 0);
+        return Created($"/api/rooms/{room.Id}", dto);
     }
 
     [HttpGet("{roomId:guid}/messages")]

@@ -1,4 +1,5 @@
 using Chat.Api.Api.Rooms;
+using Chat.Api.Application.Rooms;
 using Chat.Api.Domain.Entities;
 using Chat.Api.Infrastructure.Persistence;
 using Chat.Api.Realtime;
@@ -87,6 +88,72 @@ public sealed class RoomsControllerTests
         payload.First().Text.Should().Be("m10"); // last 50 of 0..59 => 10..59
         payload.Last().Text.Should().Be("m59");
         payload.Should().BeInAscendingOrder(x => x.CreatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Create_creates_room_with_unique_slug_and_returns_created()
+    {
+        await using var db = CreateDb();
+        var controller = new RoomsController(db, new RoomPresenceTracker());
+
+        var result = await controller.Create(new CreateRoomRequest("My New Room"), CancellationToken.None);
+
+        var created = result.Result.Should().BeOfType<CreatedResult>().Subject;
+        var dto = created.Value.Should().BeOfType<RoomListItemDto>().Subject;
+        dto.Name.Should().Be("My New Room");
+
+        var room = await db.ChatRooms.SingleAsync();
+        RoomSlugifier.TrySlugify("My New Room", out var baseSlug).Should().BeTrue();
+        room.Slug.Should().Be(baseSlug);
+    }
+
+    [Fact]
+    public async Task Create_when_slug_taken_appends_suffix()
+    {
+        await using var db = CreateDb();
+        RoomSlugifier.TrySlugify("General", out var baseSlug).Should().BeTrue();
+        db.ChatRooms.Add(new ChatRoom { Id = Guid.NewGuid(), Name = "General", Slug = baseSlug });
+        await db.SaveChangesAsync();
+
+        var controller = new RoomsController(db, new RoomPresenceTracker());
+        var result = await controller.Create(new CreateRoomRequest("General"), CancellationToken.None);
+
+        result.Result.Should().BeOfType<CreatedResult>();
+
+        var slugs = await db.ChatRooms.Select(x => x.Slug).OrderBy(x => x).ToListAsync();
+        slugs.Should().Contain(baseSlug);
+        slugs.Should().Contain($"{baseSlug}-2");
+    }
+
+    [Fact]
+    public async Task Create_returns_bad_request_for_empty_name()
+    {
+        await using var db = CreateDb();
+        var controller = new RoomsController(db, new RoomPresenceTracker());
+
+        var result = await controller.Create(new CreateRoomRequest("   "), CancellationToken.None);
+
+        result.Result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact]
+    public async Task Create_returns_conflict_when_cannot_generate_unique_slug()
+    {
+        await using var db = CreateDb();
+        RoomSlugifier.TrySlugify("Room", out var baseSlug).Should().BeTrue();
+
+        // Seed base + -2..-50 so generation fails.
+        db.ChatRooms.Add(new ChatRoom { Id = Guid.NewGuid(), Name = "Room", Slug = baseSlug });
+        for (var i = 2; i <= 50; i++)
+        {
+            db.ChatRooms.Add(new ChatRoom { Id = Guid.NewGuid(), Name = $"Room {i}", Slug = $"{baseSlug}-{i}" });
+        }
+        await db.SaveChangesAsync();
+
+        var controller = new RoomsController(db, new RoomPresenceTracker());
+        var result = await controller.Create(new CreateRoomRequest("Room"), CancellationToken.None);
+
+        result.Result.Should().BeOfType<ConflictObjectResult>();
     }
 
     private static AppDbContext CreateDb()

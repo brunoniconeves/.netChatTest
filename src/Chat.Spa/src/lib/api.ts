@@ -55,6 +55,13 @@ export async function getRooms(): Promise<RoomListItem[]> {
   return await jsonFetch<RoomListItem[]>("/api/rooms");
 }
 
+export async function createRoom(name: string): Promise<RoomListItem> {
+  return await jsonFetch<RoomListItem>("/api/rooms", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
 export async function getRoomMessages(roomId: string): Promise<PersistedChatMessage[]> {
   return await jsonFetch<PersistedChatMessage[]>(
     `/api/rooms/${encodeURIComponent(roomId)}/messages?take=50`,
