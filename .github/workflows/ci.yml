@@ -29,10 +29,10 @@ jobs:
           cache: false
 
       - name: Restore
-        run: dotnet restore
+        run: dotnet restore Chat.sln
 
       - name: Build
-        run: dotnet build --no-restore -c Release
+        run: dotnet build Chat.sln --no-restore -c Release
 
       - name: Test
         run: dotnet test tests/Chat.Tests/Chat.Tests.csproj --no-build -c Release
