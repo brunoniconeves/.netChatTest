@@ -20,6 +20,8 @@ export default function RoomPage() {
   const [me, setMe] = useState<CurrentUser | null>(null);
   const [items, setItems] = useState<TimelineItem[]>([]);
   const [ready, setReady] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [suggestIndex, setSuggestIndex] = useState(0);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -113,6 +115,33 @@ export default function RoomPage() {
     el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
   };
 
+  const suggestions = useMemo(() => {
+    const value = draft.trimStart();
+    if (!value.startsWith("/")) return [];
+
+    const all = [
+      {
+        command: "/stock=",
+        help: "Fetch a stock quote (example: /stock=AAPL.US)",
+      },
+    ];
+
+    const lowered = value.toLowerCase();
+    return all.filter((x) => x.command.toLowerCase().startsWith(lowered));
+  }, [draft]);
+
+  const applySuggestion = (command: string) => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.value = command;
+    setDraft(command);
+    setSuggestIndex(0);
+    // Put caret at end.
+    el.focus();
+    el.setSelectionRange(command.length, command.length);
+    resizeInput();
+  };
+
   const visibleItems = useMemo(() => items.slice(-50), [items]);
 
   return (
@@ -182,20 +211,81 @@ export default function RoomPage() {
       </main>
 
       <footer className="border-t border-zinc-200 bg-white dark:bg-zinc-950 dark:border-zinc-800">
-        <div className="mx-auto max-w-3xl px-4 py-3 flex gap-2 items-end">
-          <textarea
-            ref={inputRef}
-            className="flex-1 resize-none rounded-2xl border border-zinc-200 pl-3 pr-5 py-2 text-sm leading-5 outline-none focus:ring-2 focus:ring-emerald-200 bg-white text-zinc-900 placeholder:text-zinc-400 dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-700 dark:placeholder:text-zinc-500 fancy-scrollbar overflow-y-hidden overflow-x-hidden"
-            rows={1}
-            placeholder="Message… (or /stock=AAPL.US)"
-            onInput={resizeInput}
-          />
+        <div className="mx-auto max-w-3xl px-4 py-3 flex gap-2 items-end relative">
+          <div className="flex-1 relative">
+            {suggestions.length > 0 && (
+              <div className="absolute bottom-full mb-2 w-full">
+                <div className="rounded-2xl border border-zinc-200 bg-white shadow-sm overflow-hidden dark:bg-zinc-900 dark:border-zinc-700">
+                  {suggestions.map((s, idx) => (
+                    <button
+                      key={s.command}
+                      type="button"
+                      className={[
+                        "w-full text-left px-3 py-2 text-sm",
+                        idx === suggestIndex
+                          ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100"
+                          : "text-zinc-900 hover:bg-zinc-50 dark:text-zinc-100 dark:hover:bg-zinc-800",
+                      ].join(" ")}
+                      onMouseDown={(e) => {
+                        // Prevent textarea blur
+                        e.preventDefault();
+                      }}
+                      onClick={() => applySuggestion(s.command)}
+                    >
+                      <div className="font-medium">{s.command}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-300">{s.help}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <textarea
+              ref={inputRef}
+              className="w-full min-h-10 resize-none rounded-2xl border border-zinc-200 pl-3 pr-5 py-2 text-sm leading-5 outline-none focus:ring-2 focus:ring-emerald-200 bg-white text-zinc-900 placeholder:text-zinc-400 dark:bg-zinc-900 dark:text-zinc-100 dark:border-zinc-700 dark:placeholder:text-zinc-500 fancy-scrollbar overflow-y-hidden overflow-x-hidden"
+              rows={1}
+              placeholder="Message… (or /stock=AAPL.US)"
+              onInput={(e) => {
+                setDraft((e.currentTarget as HTMLTextAreaElement).value);
+                setSuggestIndex(0);
+                resizeInput();
+              }}
+              onKeyDown={(e) => {
+                if (suggestions.length === 0) return;
+
+                if (e.key === "Escape") {
+                  setDraft("");
+                  setSuggestIndex(0);
+                  return;
+                }
+
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setSuggestIndex((i) => Math.min(i + 1, suggestions.length - 1));
+                  return;
+                }
+                if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setSuggestIndex((i) => Math.max(i - 1, 0));
+                  return;
+                }
+
+                if (e.key === "Tab" || e.key === "Enter") {
+                  // Accept suggestion when command is being typed; keep Enter for sending only if no suggestions.
+                  e.preventDefault();
+                  applySuggestion(suggestions[suggestIndex]?.command ?? suggestions[0]!.command);
+                }
+              }}
+            />
+          </div>
           <button
-            className="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+            className="h-10 self-end rounded-2xl bg-emerald-600 px-5 text-sm font-medium text-white hover:bg-emerald-700"
             onClick={async () => {
               const t = inputRef.current?.value ?? "";
               if (inputRef.current) {
                 inputRef.current.value = "";
+                setDraft("");
+                setSuggestIndex(0);
                 resizeInput();
               }
               try {
