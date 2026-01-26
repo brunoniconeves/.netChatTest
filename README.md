@@ -217,18 +217,14 @@ For detailed flows and failure modes, see `docs/architecture.md`.
 
 ### Security Configuration
 
-This repository includes security features that need to be configured on GitHub:
+This repository includes security features that are actives on GitHub:
+
+github-configs.jpg
 
 - **Secret scanning**: Automatically enabled (scans for exposed secrets)
 - **Dependabot**: Configured via `.github/dependabot.yml` (automated dependency updates)
 - **CodeQL**: Configured via `.github/workflows/codeql.yml` (static code analysis)
 - **CI security checks**: Vulnerability scanning in `.github/workflows/ci.yml`
-
-**Setup instructions**: See [`docs/github-security-setup.md`](docs/github-security-setup.md) for step-by-step configuration guide, including:
-- How to add repository secrets
-- Enabling security features
-- Branch protection rules
-- Reviewing security alerts
 
 ### Technical decisions
 
