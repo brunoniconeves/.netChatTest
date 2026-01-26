@@ -1,4 +1,4 @@
-import type { CurrentUser, PersistedChatMessage, RoomListItem } from "@/lib/types";
+import type { CurrentUser, PersistedChatMessage, RoomDetails, RoomListItem } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
@@ -66,6 +66,10 @@ export async function getRoomMessages(roomId: string): Promise<PersistedChatMess
   return await jsonFetch<PersistedChatMessage[]>(
     `/api/rooms/${encodeURIComponent(roomId)}/messages?take=50`,
   );
+}
+
+export async function getRoom(roomId: string): Promise<RoomDetails> {
+  return await jsonFetch<RoomDetails>(`/api/rooms/${encodeURIComponent(roomId)}`);
 }
 
 

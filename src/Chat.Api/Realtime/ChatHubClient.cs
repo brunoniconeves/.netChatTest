@@ -7,6 +7,8 @@ public interface IChatHubClient
     Task MessageReceived(Guid roomId, RealtimeMessageDto message);
 
     Task SystemNotice(Guid roomId, string text);
+
+    Task OnlineUsersUpdated(Guid roomId, List<string> users);
 }
 
 public sealed record RoomStatsDto(Guid RoomId, int ConnectedUsers);

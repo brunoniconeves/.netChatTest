@@ -28,8 +28,8 @@ public sealed class RoomsControllerTests
         await db.SaveChangesAsync();
 
         var presence = new RoomPresenceTracker();
-        presence.Add(room1.Id, "c1");
-        presence.Add(room1.Id, "c2");
+        presence.Add(room1.Id, "c1", Guid.NewGuid(), "u1");
+        presence.Add(room1.Id, "c2", Guid.NewGuid(), "u2");
 
         var controller = new RoomsController(db, presence);
 

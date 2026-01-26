@@ -48,6 +48,31 @@ public sealed class RoomsController : ControllerBase
                 .ToList());
     }
 
+    [HttpGet("{roomId:guid}")]
+    public async Task<ActionResult<RoomDetailsDto>> GetRoom([FromRoute] Guid roomId, CancellationToken ct)
+    {
+        var room = await _db.ChatRooms.AsNoTracking()
+            .Where(r => r.Id == roomId)
+            .Select(r => new { r.Id, r.Name, r.Slug })
+            .SingleOrDefaultAsync(ct);
+
+        if (room is null)
+        {
+            return NotFound();
+        }
+
+        var msgCount = await _db.ChatMessages.AsNoTracking()
+            .Where(m => m.RoomId == roomId)
+            .LongCountAsync(ct);
+
+        return Ok(new RoomDetailsDto(
+            room.Id,
+            room.Name,
+            room.Slug,
+            ConnectedUsers: _presence.GetConnectedUsers(roomId),
+            PersistedMessageCount: msgCount));
+    }
+
     [HttpPost]
     public async Task<ActionResult<RoomListItemDto>> Create([FromBody] CreateRoomRequest request, CancellationToken ct)
     {

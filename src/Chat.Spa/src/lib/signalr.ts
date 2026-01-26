@@ -7,6 +7,7 @@ export type ChatHubHandlers = {
   onRoomStatsUpdated?: (stats: RoomStats[]) => void;
   onMessageReceived?: (roomId: string, msg: RealtimeMessage) => void;
   onSystemNotice?: (roomId: string, text: string) => void;
+  onOnlineUsersUpdated?: (roomId: string, users: string[]) => void;
 };
 
 export function createChatConnection(handlers: ChatHubHandlers) {
@@ -21,6 +22,9 @@ export function createChatConnection(handlers: ChatHubHandlers) {
     handlers.onMessageReceived?.(roomId, message),
   );
   connection.on("SystemNotice", (roomId: string, text: string) => handlers.onSystemNotice?.(roomId, text));
+  connection.on("OnlineUsersUpdated", (roomId: string, users: string[]) =>
+    handlers.onOnlineUsersUpdated?.(roomId, users),
+  );
 
   return connection;
 }

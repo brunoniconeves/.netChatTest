@@ -36,9 +36,11 @@ public sealed class ChatHub : Hub<IChatHubClient>
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        foreach (var roomId in GetJoinedRooms())
+        var joined = GetJoinedRooms().ToList();
+        foreach (var roomId in joined)
         {
             _presence.Remove(roomId, Context.ConnectionId);
+            await BroadcastOnlineUsers(roomId);
         }
 
         await BroadcastRoomStats();
@@ -57,8 +59,11 @@ public sealed class ChatHub : Hub<IChatHubClient>
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(roomId));
         TrackJoin(roomId);
 
-        _presence.Add(roomId, Context.ConnectionId);
+        var userId = TryGetUserId();
+        var userName = Context.User?.Identity?.Name ?? "unknown";
+        _presence.Add(roomId, Context.ConnectionId, userId, userName);
         await BroadcastRoomStats();
+        await BroadcastOnlineUsers(roomId);
     }
 
     public async Task LeaveRoom(Guid roomId)
@@ -68,7 +73,11 @@ public sealed class ChatHub : Hub<IChatHubClient>
 
         _presence.Remove(roomId, Context.ConnectionId);
         await BroadcastRoomStats();
+        await BroadcastOnlineUsers(roomId);
     }
+
+    public Task<List<string>> GetOnlineUsers(Guid roomId)
+        => Task.FromResult(_presence.GetOnlineUsers(roomId).ToList());
 
     public async Task SendMessage(Guid roomId, string text)
     {
@@ -183,6 +192,12 @@ public sealed class ChatHub : Hub<IChatHubClient>
         var snapshot = _presence.SnapshotCounts();
         var payload = snapshot.Select(kvp => new RoomStatsDto(kvp.Key, kvp.Value)).ToList();
         await Clients.All.RoomStatsUpdated(payload);
+    }
+
+    private Task BroadcastOnlineUsers(Guid roomId)
+    {
+        var users = _presence.GetOnlineUsers(roomId).ToList();
+        return Clients.Group(GroupName(roomId)).OnlineUsersUpdated(roomId, users);
     }
 
     private static string GroupName(Guid roomId) => $"room:{roomId:D}";

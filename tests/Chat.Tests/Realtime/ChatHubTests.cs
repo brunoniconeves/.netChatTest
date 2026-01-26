@@ -100,12 +100,13 @@ public sealed class ChatHubTests
         await using var db = CreateDb();
         var roomId = await SeedRoom(db);
 
-        var (hub, caller, _, allClient, _, _) = CreateHub(db, userId: Guid.NewGuid(), userName: "u1");
+        var (hub, caller, groupClient, allClient, _, _) = CreateHub(db, userId: Guid.NewGuid(), userName: "u1");
 
         await hub.JoinRoom(roomId);
 
         allClient.Verify(x => x.RoomStatsUpdated(It.IsAny<List<RoomStatsDto>>()), Times.Once);
         caller.Verify(x => x.SystemNotice(It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
+        groupClient.Verify(x => x.OnlineUsersUpdated(roomId, It.IsAny<List<string>>()), Times.Once);
     }
 
     [Fact]

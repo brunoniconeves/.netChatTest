@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCurrentUser, getRoomMessages } from "@/lib/api";
+import { getCurrentUser, getRoom, getRoomMessages } from "@/lib/api";
 import { formatChatTimestamp } from "@/lib/format";
 import type { CurrentUser, PersistedChatMessage, RealtimeMessage } from "@/lib/types";
 import { createChatConnection } from "@/lib/signalr";
@@ -18,6 +18,9 @@ export default function RoomPage() {
   const roomId = params.roomId;
 
   const [me, setMe] = useState<CurrentUser | null>(null);
+  const [roomName, setRoomName] = useState<string>("Room");
+  const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
+  const [showUsersPopover, setShowUsersPopover] = useState(false);
   const [items, setItems] = useState<TimelineItem[]>([]);
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState("");
@@ -35,6 +38,13 @@ export default function RoomPage() {
       } catch {
         router.replace("/login");
         return;
+      }
+
+      try {
+        const room = await getRoom(roomId);
+        setRoomName(room.name);
+      } catch {
+        // ignore; hub will show "Room not found" if invalid
       }
 
       const msgs = await getRoomMessages(roomId);
@@ -57,6 +67,10 @@ export default function RoomPage() {
         if (rid !== roomId) return;
         setItems((prev) => [...prev, { ...msg, kind: "realtime" }]);
       },
+      onOnlineUsersUpdated: (rid, users) => {
+        if (rid !== roomId) return;
+        setOnlineUsers(users);
+      },
       onSystemNotice: (rid, t) => {
         if (rid !== roomId) return;
         const sys: RealtimeMessage = {
@@ -78,6 +92,8 @@ export default function RoomPage() {
       try {
         await conn.start();
         await conn.invoke("JoinRoom", roomId);
+        const users = (await conn.invoke("GetOnlineUsers", roomId)) as string[];
+        setOnlineUsers(users ?? []);
       } catch {
         // ignored (unauthorized or server down)
       }
@@ -147,12 +163,48 @@ export default function RoomPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="bg-emerald-700 text-white">
-        <div className="mx-auto max-w-3xl px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto max-w-3xl px-4 py-3 flex items-start justify-between">
+          <div className="flex items-start gap-3">
             <Link className="text-sm/none opacity-90 hover:opacity-100" href="/rooms">
               ← Rooms
             </Link>
-            <div className="font-semibold">Chat</div>
+            <div>
+              <div className="font-semibold leading-5">{roomName}</div>
+              <div className="mt-1 relative inline-block">
+                <span
+                  className="inline-flex items-center rounded-full bg-zinc-200/90 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                  onMouseEnter={() => setShowUsersPopover(true)}
+                  onMouseLeave={() => setShowUsersPopover(false)}
+                >
+                  {onlineUsers.length} online
+                </span>
+
+                {showUsersPopover && (
+                  <div
+                    className="absolute z-10 mt-2 w-64 rounded-xl border border-zinc-200 bg-white p-2 shadow-lg text-zinc-900 dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-100"
+                    onMouseEnter={() => setShowUsersPopover(true)}
+                    onMouseLeave={() => setShowUsersPopover(false)}
+                  >
+                    <div className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 px-1 py-1">
+                      Online users
+                    </div>
+                    {onlineUsers.length === 0 ? (
+                      <div className="text-sm text-zinc-600 dark:text-zinc-300 px-1 py-2">
+                        No one online.
+                      </div>
+                    ) : (
+                      <ul className="max-h-56 overflow-auto fancy-scrollbar">
+                        {onlineUsers.map((u) => (
+                          <li key={u} className="px-2 py-1.5 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800 text-sm">
+                            {u}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
           <div className="text-xs opacity-90">{me?.userName}</div>
         </div>

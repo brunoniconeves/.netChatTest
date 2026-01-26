@@ -35,4 +35,13 @@ export type RoomStats = {
   connectedUsers: number;
 };
 
+export type RoomDetails = {
+  id: string;
+  name: string;
+  slug: string;
+  connectedUsers: number;
+  persistedMessageCount: number;
+};
+
+
 
