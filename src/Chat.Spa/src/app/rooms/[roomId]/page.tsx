@@ -279,7 +279,7 @@ export default function RoomPage() {
             />
           </div>
           <button
-            className="h-10 self-end rounded-2xl bg-emerald-600 px-5 text-sm font-medium text-white hover:bg-emerald-700"
+            className="h-10 self-end rounded-2xl bg-emerald-600 px-5 text-sm font-medium text-white hover:bg-emerald-700 mb-2"
             onClick={async () => {
               const t = inputRef.current?.value ?? "";
               if (inputRef.current) {
