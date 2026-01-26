@@ -63,17 +63,21 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  chat-spa:
+  chat-spa-app:
     build:
       context: .
       dockerfile: src/Chat.Spa/Dockerfile
-    ports:
-      - "${CHAT_SPA_PORT:-3000}:3000"
-    environment:
-      NEXT_PUBLIC_API_BASE_URL: "http://localhost:${CHAT_API_PORT:-8081}"
-      NEXT_PUBLIC_HUB_URL: "http://localhost:${CHAT_API_PORT:-8081}/hubs/chat"
     depends_on:
       - chat-api
+
+  chat-spa:
+    build:
+      context: .
+      dockerfile: src/Chat.Spa/Dockerfile.nginx
+    ports:
+      - "${CHAT_SPA_PORT:-3000}:80"
+    depends_on:
+      - chat-spa-app
 
 volumes:
   postgres_data:
