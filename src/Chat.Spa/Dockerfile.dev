@@ -1,0 +1,15 @@
+FROM node:22-alpine
+WORKDIR /app
+
+# Copy package files
+COPY src/Chat.Spa/package*.json ./
+RUN npm ci
+
+# Copy source code (will be overridden by volume mount in dev)
+COPY src/Chat.Spa/ ./
+
+EXPOSE 3000
+
+# Run dev server with hot reload
+CMD ["npm", "run", "dev", "--", "-p", "3000", "-H", "0.0.0.0"]
+

@@ -7,6 +7,7 @@ using Chat.Api.Application.Throttling;
 using MassTransit;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,11 +33,14 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("spa", policy =>
     {
-        // Default dev/compose SPA origin. Can be extended later via config.
-        policy.WithOrigins("http://localhost:3000")
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+        var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+        if (origins.Length > 0)
+        {
+            policy.WithOrigins(origins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        }
     });
 });
 
@@ -140,11 +144,38 @@ builder.Services.AddSingleton<RoomPresenceTracker>();
 
 var app = builder.Build();
 
+// If behind a reverse proxy (nginx/ingress), honor forwarded headers.
+// Make sure your proxy sets X-Forwarded-Proto / X-Forwarded-For.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+
+if (!app.Environment.IsDevelopment())
+{
+    app.Use(async (ctx, next) =>
+    {
+        // Basic security headers (safe defaults for an API).
+        ctx.Response.Headers.TryAdd("X-Content-Type-Options", "nosniff");
+        ctx.Response.Headers.TryAdd("X-Frame-Options", "DENY");
+        ctx.Response.Headers.TryAdd("Referrer-Policy", "no-referrer");
+        ctx.Response.Headers.TryAdd("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+        await next();
+    });
+
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 app.UseSerilogRequestLogging();
 
-app.UseCors("spa");
+// Only enable CORS when configured (for cross-origin SPA). If SPA is reverse-proxied same-origin, leave it off.
+if ((builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>()).Length > 0)
+{
+    app.UseCors("spa");
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
