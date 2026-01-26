@@ -27,7 +27,7 @@ public sealed class OutboxDispatcherHostedService : BackgroundService
         {
             try
             {
-                await DispatchBatch(stoppingToken);
+                await DispatchBatch(DateTime.UtcNow, stoppingToken);
             }
             catch (Exception ex)
             {
@@ -38,13 +38,11 @@ public sealed class OutboxDispatcherHostedService : BackgroundService
         }
     }
 
-    private async Task DispatchBatch(CancellationToken ct)
+    internal async Task DispatchBatch(DateTime now, CancellationToken ct)
     {
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var publisher = scope.ServiceProvider.GetRequiredService<IPublishEndpoint>();
-
-        var now = DateTime.UtcNow;
+        var publisher = scope.ServiceProvider.GetRequiredService<IOutboxPublisher>();
 
         // Bounded batch to avoid unbounded memory.
         var batch = await db.OutboxMessages
@@ -98,7 +96,7 @@ public sealed class OutboxDispatcherHostedService : BackgroundService
         await db.SaveChangesAsync(ct);
     }
 
-    private static async Task PublishOutboxMessage(IPublishEndpoint publisher, OutboxMessage msg, CancellationToken ct)
+    internal static async Task PublishOutboxMessage(IOutboxPublisher publisher, OutboxMessage msg, CancellationToken ct)
     {
         // Versioned message types. Add new else-if branches additively.
         if (msg.Type == typeof(StockCommandRequestedV1).FullName)
@@ -106,7 +104,7 @@ public sealed class OutboxDispatcherHostedService : BackgroundService
             var payload = JsonSerializer.Deserialize<StockCommandRequestedV1>(msg.PayloadJson, JsonOptions)
                           ?? throw new InvalidOperationException("Invalid StockCommandRequestedV1 payload.");
 
-            await publisher.Publish(payload, context => context.CorrelationId = payload.CorrelationId, ct);
+            await publisher.PublishStockCommandRequestedAsync(payload, ct);
             return;
         }
 

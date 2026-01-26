@@ -53,6 +53,7 @@ builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 builder.Services.AddSingleton<BotMessageDeduplicator>();
+builder.Services.AddScoped<IOutboxPublisher, MassTransitOutboxPublisher>();
 
 builder.Services.AddMassTransit(x =>
 {
@@ -128,6 +129,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddAuthorization();
 
 // Background: migrate + seed rooms (dev-friendly)
+builder.Services.AddSingleton<IDbMigrator, EfCoreDbMigrator>();
 builder.Services.AddHostedService<MigrationsAndSeedHostedService>();
 builder.Services.AddHostedService<OutboxDispatcherHostedService>();
 

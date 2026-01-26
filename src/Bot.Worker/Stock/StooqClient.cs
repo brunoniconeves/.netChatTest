@@ -4,7 +4,13 @@ using Shared.Contracts.Stock;
 
 namespace Bot.Worker.Stock;
 
+public interface IStooqClient
+{
+    Task<StooqQuoteResult> GetQuoteAsync(string stockCodeNormalized, CancellationToken ct);
+}
+
 public sealed class StooqClient
+    : IStooqClient
 {
     private readonly HttpClient _http;
 

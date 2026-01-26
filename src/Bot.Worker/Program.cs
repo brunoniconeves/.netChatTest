@@ -7,7 +7,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMQ"));
 
-builder.Services.AddHttpClient<StooqClient>(client =>
+builder.Services.AddHttpClient<IStooqClient, StooqClient>(client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["Stooq:BaseUrl"] ?? "https://stooq.com/");
     client.Timeout = TimeSpan.FromSeconds(5);

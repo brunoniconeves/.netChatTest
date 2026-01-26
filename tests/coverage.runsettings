@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <!-- Only measure our code -->
+          <Include>[Chat.Api]*,[Bot.Worker]*,[Shared.Contracts]*</Include>
+
+          <!-- Exclude framework/generated noise that drags % down -->
+          <Exclude>[Microsoft.*]*,[System.*]*,[MassTransit.*]*,[Npgsql.*]*</Exclude>
+          <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute</ExcludeByAttribute>
+          <!-- Coverlet expects a comma-separated list here -->
+          <ExcludeByFile>**/obj/**,**/*.g.cs,**/*Generated*.cs,**/Migrations/**,**/Program.cs,**/DesignTimeAppDbContextFactory.cs</ExcludeByFile>
+
+          <!-- Ensure deterministic paths in reports -->
+          <UseSourceLink>false</UseSourceLink>
+          <SkipAutoProps>true</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
+
+

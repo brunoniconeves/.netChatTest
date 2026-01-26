@@ -1,4 +1,5 @@
 using System.Net.Mime;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Chat.Api.Infrastructure.Observability;
@@ -59,7 +60,10 @@ public sealed class GlobalExceptionHandlingMiddleware : IMiddleware
                 problem.Extensions["correlationId"] = correlationId;
             }
 
-            await context.Response.WriteAsJsonAsync(problem);
+            await context.Response.WriteAsJsonAsync(
+                problem,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web),
+                contentType: MediaTypeNames.Application.ProblemJson);
         }
     }
 }

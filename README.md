@@ -107,6 +107,58 @@ export NEXT_PUBLIC_HUB_URL="http://localhost:8081/hubs/chat"
 npm run dev
 ```
 
+### Run unit tests + coverage
+
+Prereqs:
+- .NET SDK **10.0.102** (see `global.json`)
+
+#### Run unit tests
+
+From repo root:
+
+```bash
+dotnet test -c Release
+```
+
+#### Generate coverage (Cobertura XML)
+
+From repo root:
+
+```bash
+dotnet test tests/Chat.Tests/Chat.Tests.csproj -c Release \
+  --settings tests/coverage.runsettings \
+  --results-directory tests/Chat.Tests/TestResults/coverage \
+  --collect:"XPlat Code Coverage"
+```
+
+The raw Cobertura report will be created under:
+- `tests/Chat.Tests/TestResults/coverage/<guid>/coverage.cobertura.xml`
+
+#### Generate HTML coverage report
+
+We use a local .NET tool (`reportgenerator`) pinned in `dotnet-tools.json`.
+
+1) Restore tools (one-time):
+
+```bash
+dotnet tool restore
+```
+
+2) Generate HTML:
+
+```bash
+dotnet tool run reportgenerator \
+  -reports:"tests/Chat.Tests/TestResults/coverage/**/coverage.cobertura.xml" \
+  -targetdir:"tests/Chat.Tests/TestResults/coverage-report" \
+  -reporttypes:Html
+```
+
+3) Open:
+
+- Linux: `xdg-open tests/Chat.Tests/TestResults/coverage-report/index.html`
+- macOS: `open tests/Chat.Tests/TestResults/coverage-report/index.html`
+- Windows (PowerShell): `start tests/Chat.Tests/TestResults/coverage-report/index.html`
+
 ### Project organization (architecture)
 
 High-level components:

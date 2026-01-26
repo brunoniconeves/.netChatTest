@@ -6,13 +6,18 @@ namespace Bot.Worker.Consumers;
 
 public sealed class StockCommandRequestedConsumer : IConsumer<StockCommandRequestedV1>
 {
-    private readonly StooqClient _stooq;
+    private readonly IStooqClient _stooq;
     private readonly ILogger<StockCommandRequestedConsumer> _logger;
+    private readonly IPublishEndpoint _publish;
 
-    public StockCommandRequestedConsumer(StooqClient stooq, ILogger<StockCommandRequestedConsumer> logger)
+    public StockCommandRequestedConsumer(
+        IStooqClient stooq,
+        ILogger<StockCommandRequestedConsumer> logger,
+        IPublishEndpoint publish)
     {
         _stooq = stooq;
         _logger = logger;
+        _publish = publish;
     }
 
     public async Task Consume(ConsumeContext<StockCommandRequestedV1> context)
@@ -56,7 +61,7 @@ public sealed class StockCommandRequestedConsumer : IConsumer<StockCommandReques
                 PublishedAtUtc: now);
         }
 
-        await context.Publish(response, publishCtx => publishCtx.CorrelationId = response.CorrelationId);
+        await _publish.Publish(response, context.CancellationToken);
 
         _logger.LogInformation(
             "StockQuoteMessage published. roomId={RoomId} code={Code} isError={IsError} price={Price} correlationId={CorrelationId}",

@@ -9,15 +9,18 @@ namespace Chat.Api.Infrastructure.Persistence;
 /// </summary>
 public sealed class MigrationsAndSeedHostedService : IHostedService
 {
+    private readonly IDbMigrator _migrator;
     private readonly IServiceProvider _services;
     private readonly ILogger<MigrationsAndSeedHostedService> _logger;
     private readonly IHostEnvironment _env;
 
     public MigrationsAndSeedHostedService(
+        IDbMigrator migrator,
         IServiceProvider services,
         ILogger<MigrationsAndSeedHostedService> logger,
         IHostEnvironment env)
     {
+        _migrator = migrator;
         _services = services;
         _logger = logger;
         _env = env;
@@ -42,7 +45,7 @@ public sealed class MigrationsAndSeedHostedService : IHostedService
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         _logger.LogInformation("Applying EF Core migrations...");
-        await db.Database.MigrateAsync(cancellationToken);
+        await _migrator.MigrateAsync(db, cancellationToken);
 
         // Seed a few baseline rooms (idempotent).
         var seedRooms = new[]

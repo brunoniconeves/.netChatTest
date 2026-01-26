@@ -105,6 +105,13 @@ public sealed class ChatHub : Hub<IChatHubClient>
                 return;
             }
 
+            // Idempotency: don't create duplicate outbox entries for the same bucketed command.
+            if (decision.IsDuplicate)
+            {
+                await Clients.Caller.SystemNotice(roomId, "Stock request already queued.");
+                return;
+            }
+
             // Queue to Outbox (not persisted as ChatMessage).
             // MQ dispatcher will publish later; if MQ is down, command remains queued.
             var requestedByUserName = Context.User?.Identity?.Name ?? "unknown";
