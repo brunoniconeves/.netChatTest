@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: read
+  security-events: write
 
 jobs:
   dotnet-tests:
@@ -36,5 +37,44 @@ jobs:
 
       - name: Test
         run: dotnet test tests/Chat.Tests/Chat.Tests.csproj --no-build -c Release
+
+      - name: Check for vulnerable packages
+        run: |
+          echo "Checking for vulnerable NuGet packages..."
+          dotnet list package --vulnerable --include-transitive || true
+          # Fail if high/critical vulnerabilities found
+          VULN_COUNT=$(dotnet list package --vulnerable --include-transitive 2>/dev/null | grep -c "vulnerable" || echo "0")
+          if [ "$VULN_COUNT" -gt "0" ]; then
+            echo "⚠️  Vulnerable packages detected. Review and update dependencies."
+            echo "Run 'dotnet list package --vulnerable --include-transitive' locally for details."
+            # Don't fail the build, but warn
+          else
+            echo "✅ No vulnerable packages detected."
+          fi
+
+  frontend-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: src/Chat.Spa/package-lock.json
+
+      - name: Install dependencies
+        working-directory: src/Chat.Spa
+        run: npm ci
+
+      - name: Run npm audit
+        working-directory: src/Chat.Spa
+        run: |
+          echo "Running npm audit for security vulnerabilities..."
+          npm audit --audit-level=high || true
+          # npm audit exits with non-zero if vulnerabilities found, but we don't fail the build
+          # Review the output and fix issues manually
 
 

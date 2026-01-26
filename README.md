@@ -24,29 +24,74 @@ A WhatsApp-like multi-room chat app built with **ASP.NET Core + SignalR + Identi
 
 Prereqs: Docker + Docker Compose.
 
-From repo root:
+This project uses **Docker Compose profiles** to separate development and production environments. Both use the same ports but different services.
+
+#### Development Mode (with hot reload)
+
+For active development with hot reload on the frontend:
+
+```bash
+docker compose --profile dev up --build
+```
+
+This starts:
+- **SPA**: Next.js dev server with hot reload on `http://localhost:3000`
+  - Your local `src/Chat.Spa` directory is mounted as a volume
+  - Changes to React/TypeScript files reflect immediately in the browser
+- **API**: `http://localhost:8081`
+- **Postgres**: `localhost:5433` (db/user/pass: `chat`/`chat`/`chat`)
+- **RabbitMQ**: `localhost:5673` (management UI: `http://localhost:15673`, user/pass: `guest`/`guest`)
+- **Bot Worker**: Running in background
+
+#### Production Mode
+
+For production-like builds (optimized, no hot reload):
+
+```bash
+docker compose --profile prod up --build
+```
+
+This starts:
+- **SPA**: Production build served via nginx on `http://localhost:3000`
+- **API**: `http://localhost:8081`
+- **Postgres**: `localhost:5433`
+- **RabbitMQ**: `localhost:5673`
+- **Bot Worker**: Running in background
+
+#### Default Mode (infrastructure only)
+
+Without any profile, only infrastructure services start (no SPA):
 
 ```bash
 docker compose up --build
 ```
 
-Defaults (override via env vars used in `docker-compose.yml`):
-- **SPA**: `http://localhost:3000`
-- **API**: `http://localhost:8081`
-- **Postgres**: `localhost:5433` (db/user/pass: `chat`/`chat`/`chat`)
-- **RabbitMQ**: `localhost:5673` (management UI: `http://localhost:15673`, user/pass: `guest`/`guest`)
+This is useful if you want to run the SPA locally outside Docker while using containerized infrastructure.
 
-Stop:
+#### Managing Containers
+
+Stop all services:
 
 ```bash
 docker compose down
 ```
 
-Reset data (drops Postgres volume):
+Stop and remove volumes (resets database):
 
 ```bash
 docker compose down -v
 ```
+
+#### Port Configuration
+
+Default ports (override via environment variables in `docker-compose.yml`):
+- **SPA**: `3000` (set `CHAT_SPA_PORT`)
+- **API**: `8081` (set `CHAT_API_PORT`)
+- **Postgres**: `5433` (set `POSTGRES_PORT`)
+- **RabbitMQ AMQP**: `5673` (set `RABBITMQ_PORT`)
+- **RabbitMQ Management**: `15673` (set `RABBITMQ_MANAGEMENT_PORT`)
+
+**Note**: Dev and prod profiles use the same port (3000) but cannot run simultaneously. Use `--profile dev` for development or `--profile prod` for production.
 
 ### Run on bare metal (no Docker)
 
@@ -169,6 +214,21 @@ High-level components:
 - `tests/*`: unit tests
 
 For detailed flows and failure modes, see `docs/architecture.md`.
+
+### Security Configuration
+
+This repository includes security features that need to be configured on GitHub:
+
+- **Secret scanning**: Automatically enabled (scans for exposed secrets)
+- **Dependabot**: Configured via `.github/dependabot.yml` (automated dependency updates)
+- **CodeQL**: Configured via `.github/workflows/codeql.yml` (static code analysis)
+- **CI security checks**: Vulnerability scanning in `.github/workflows/ci.yml`
+
+**Setup instructions**: See [`docs/github-security-setup.md`](docs/github-security-setup.md) for step-by-step configuration guide, including:
+- How to add repository secrets
+- Enabling security features
+- Branch protection rules
+- Reviewing security alerts
 
 ### Technical decisions
 

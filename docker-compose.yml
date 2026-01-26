@@ -69,6 +69,8 @@ services:
       dockerfile: src/Chat.Spa/Dockerfile
     depends_on:
       - chat-api
+    profiles:
+      - prod
 
   chat-spa:
     build:
@@ -78,6 +80,27 @@ services:
       - "${CHAT_SPA_PORT:-3000}:80"
     depends_on:
       - chat-spa-app
+    profiles:
+      - prod
+
+  chat-spa-dev:
+    build:
+      context: .
+      dockerfile: src/Chat.Spa/Dockerfile.dev
+    ports:
+      - "${CHAT_SPA_PORT:-3000}:3000"
+    volumes:
+      - ./src/Chat.Spa:/app
+      - /app/node_modules
+      - /app/.next
+    environment:
+      - NODE_ENV=development
+      # Browser runs on host, so use host's API port
+      - NEXT_PUBLIC_API_BASE_URL=http://localhost:${CHAT_API_PORT:-8081}
+    depends_on:
+      - chat-api
+    profiles:
+      - dev
 
 volumes:
   postgres_data:

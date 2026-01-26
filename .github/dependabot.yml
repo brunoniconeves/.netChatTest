@@ -1,0 +1,44 @@
+version: 2
+updates:
+  # NuGet packages (.NET)
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "brunoniconeves" # TODO: Replace with your GitHub username or team
+    labels:
+      - "dependencies"
+      - "dotnet"
+
+  # npm packages (Next.js/React)
+  - package-ecosystem: "npm"
+    directory: "/src/Chat.Spa"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "brunoniconeves" # TODO: Replace with your GitHub username or team
+    labels:
+      - "dependencies"
+      - "frontend"
+
+  # Docker images
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+    open-pull-requests-limit: 5
+    reviewers:
+      - "brunoniconeves" # TODO: Replace with your GitHub username or team
+    labels:
+      - "dependencies"
+      - "docker"
+

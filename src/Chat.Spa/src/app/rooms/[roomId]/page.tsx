@@ -7,6 +7,7 @@ import { getCurrentUser, getRoom, getRoomMessages } from "@/lib/api";
 import { formatChatTimestamp } from "@/lib/format";
 import type { CurrentUser, PersistedChatMessage, RealtimeMessage } from "@/lib/types";
 import { createChatConnection } from "@/lib/signalr";
+import RoomNotFound from "./not-found";
 
 type TimelineItem =
   | (RealtimeMessage & { kind: "realtime" })
@@ -25,6 +26,7 @@ export default function RoomPage() {
   const [ready, setReady] = useState(false);
   const [draft, setDraft] = useState("");
   const [suggestIndex, setSuggestIndex] = useState(0);
+  const [roomNotFound, setRoomNotFound] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -43,18 +45,36 @@ export default function RoomPage() {
       try {
         const room = await getRoom(roomId);
         setRoomName(room.name);
-      } catch {
-        // ignore; hub will show "Room not found" if invalid
+      } catch (err) {
+        // Check if it's a 404 (room not found)
+        const errorMessage = err instanceof Error ? err.message : String(err);
+        if (errorMessage.includes("404") || errorMessage.includes("Not Found") || errorMessage.includes("HTTP 404")) {
+          setRoomNotFound(true);
+          setReady(true);
+          return;
+        }
+        // For other errors, continue - hub will show "Room not found" if invalid
       }
 
-      const msgs = await getRoomMessages(roomId);
-      setItems(
-        msgs.map((m) => ({
-          ...m,
-          kind: "persisted",
-          authorType: "User",
-        })),
-      );
+      try {
+        const msgs = await getRoomMessages(roomId);
+        setItems(
+          msgs.map((m) => ({
+            ...m,
+            kind: "persisted",
+            authorType: "User",
+          })),
+        );
+      } catch (err) {
+        // If messages also fail with 404, room doesn't exist
+        const errorMessage = err instanceof Error ? err.message : String(err);
+        if (errorMessage.includes("404") || errorMessage.includes("Not Found") || errorMessage.includes("HTTP 404")) {
+          setRoomNotFound(true);
+          setReady(true);
+          return;
+        }
+        // For other errors, continue anyway
+      }
       setReady(true);
     })();
   }, [roomId, router]);
@@ -159,6 +179,10 @@ export default function RoomPage() {
   };
 
   const visibleItems = useMemo(() => items.slice(-50), [items]);
+
+  if (roomNotFound) {
+    return <RoomNotFound />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
